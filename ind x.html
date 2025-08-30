@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 Goal Tracker + Progress</title>
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #fceabb, #f8b500);
+    margin: 0; padding: 0;
+    display: flex; justify-content: center; align-items: flex-start;
+    min-height: 100vh; padding-top: 50px;
+    animation: bgAnim 15s infinite alternate;
+}
+@keyframes bgAnim {
+    0% { background: linear-gradient(135deg, #fceabb, #f8b500); }
+    50% { background: linear-gradient(135deg, #ffecd2, #fcb69f); }
+    100% { background: linear-gradient(135deg, #fceabb, #f8b500); }
+}
+.container {
+    background: rgba(255,255,255,0.95);
+    padding: 30px 35px; border-radius: 25px;
+    box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+    max-width: 480px; width: 90%; text-align: center;
+    animation: containerPop 0.5s ease-out;
+}
+@keyframes containerPop {
+    0% { transform: scale(0.7); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+h1 {
+    margin-bottom: 25px;
+    font-size: 2.2em;
+    color: #ff6b6b;
+    text-shadow: 1px 1px #ffe066;
+}
+#goal-input {
+    padding: 12px; width: 65%;
+    border-radius: 12px; border: 2px solid #ff6b6b;
+    outline: none; font-size: 1em; transition: 0.2s;
+}
+#goal-input:focus { border-color: #ffb142; box-shadow: 0 0 10px #ffd32a; }
+button {
+    padding: 12px 18px; margin-left: 5px;
+    border: none; border-radius: 12px;
+    background: #ff6b6b; color: white; cursor: pointer;
+    font-weight: bold; font-size: 1em; transition: transform 0.2s, background 0.2s;
+}
+button:hover { background: #ff4757; transform: scale(1.1); }
+ul { list-style: none; padding: 0; margin-top: 20px; }
+li {
+    padding: 14px; margin: 10px 0; background: #ffe066;
+    border-radius: 18px; font-size: 1.15em; cursor: pointer;
+    transition: transform 0.2s, background 0.2s, color 0.3s;
+    display: flex; justify-content: space-between; align-items: center;
+}
+li:hover { transform: scale(1.05); background: #ffd32a; }
+li.completed {
+    background: #1dd1a1; color: white; text-decoration: line-through;
+}
+li.new { animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+/* Confetti */
+.confetti {
+    position: fixed; width: 10px; height: 10px;
+    pointer-events: none; z-index: 9999; border-radius: 50%;
+    opacity: 0.8; animation: confettiFall 3s linear forwards;
+}
+@keyframes confettiFall {
+    0% { transform: translateY(0) rotate(0deg); }
+    100% { transform: translateY(100vh) rotate(720deg); opacity:0; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎯 Goal Tracker + Progress</h1>
+<div id="add-goal-section">
+<input type="text" id="goal-input" placeholder="Enter your goal ✨">
+<button id="add-goal-btn">Add ✅</button>
+<button id="download-btn">Download 💾</button>
+</div>
+<div id="goal-list-section">
+<h2>Your Goals:</h2>
+<ul id="goal-list"></ul>
+</div>
+</div>
+<script>
+// Elements
+const goalInput=document.getElementById('goal-input');
+const addGoalBtn=document.getElementById('add-goal-btn');
+const goalList=document.getElementById('goal-list');
+const downloadBtn=document.getElementById('download-btn');
+
+// Load goals with progress
+let goals=JSON.parse(localStorage.getItem('goals'))||[];
+renderGoals();
+
+// Add goal
+addGoalBtn.addEventListener('click',()=>{
+    const text=goalInput.value.trim();
+    if(!text) return alert("Please enter a goal!");
+    goals.push({text: text, completed:false});
+    localStorage.setItem('goals',JSON.stringify(goals));
+    renderGoals();
+    playSound('add'); speak(`New goal added: ${text}`); confettiBlast();
+    goalInput.value='';
+});
+
+// Render goals
+function renderGoals(){
+    goalList.innerHTML='';
+    goals.forEach((goal,index)=>{
+        const li=document.createElement('li');
+        li.textContent=goal.text;
+        if(goal.completed) li.classList.add('completed');
+        li.addEventListener('click',()=>toggleComplete(index));
+        goalList.appendChild(li);
+    });
+}
+
+// Toggle completion
+function toggleComplete(index){
+    goals[index].completed=!goals[index].completed;
+    localStorage.setItem('goals',JSON.stringify(goals));
+    renderGoals();
+    if(goals[index].completed){
+        playSound('complete'); speak(`Goal completed: ${goals[index].text}`); confettiBlast();
+    } else {
+        playSound('remove'); speak(`Goal marked incomplete: ${goals[index].text}`);
+    }
+}
+
+// Voice
+function speak(text){
+    if('speechSynthesis' in window){
+        const msg=new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(msg);
+    }
+}
+
+// Beep sounds
+function playSound(type){
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const osc=ctx.createOscillator();
+    const gain=ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type='triangle';
+    osc.frequency.value= type==='add'?650:type==='complete'?900:300;
+    gain.gain.value=0.2;
+    osc.start(); osc.stop(ctx.currentTime+0.15);
+}
+
+// Confetti
+function confettiBlast(){
+    for(let i=0;i<30;i++){
+        const c=document.createElement('div');
+        c.classList.add('confetti');
+        c.style.backgroundColor=randomColor();
+        c.style.left=Math.random()*100+'vw';
+        c.style.width=c.style.height=(Math.random()*8+4)+'px';
+        c.style.animationDuration=(Math.random()*2+2)+'s';
+        document.body.appendChild(c);
+        setTimeout(()=>c.remove(),3000);
+    }
+}
+function randomColor(){
+    const colors=['#ff6b6b','#ffe066','#1dd1a1','#54a0ff','#f368e0','#ff9f43'];
+    return colors[Math.floor(Math.random()*colors.length)];
+}
+
+// Download goals
+downloadBtn.addEventListener('click',()=>{
+    if(!goals.length) return alert("No goals to download!");
+    const text=goals.map(g=>g.completed?`[✓] ${g.text}`:g.text).join('\n');
+    const blob=new Blob([text],{type:'text/plain'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='my_goals.txt'; a.click();
+    URL.revokeObjectURL(url);
+});
+</script>
+</body>
+  </html>
